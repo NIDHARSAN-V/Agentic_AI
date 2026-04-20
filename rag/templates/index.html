@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Medical RAG Assistant</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 40px;
+            background: #f4f4f4;
+        }
+        input, button {
+            padding: 10px;
+            font-size: 16px;
+        }
+        #result {
+            margin-top: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Medical RAG Assistant</h2>
+
+<input type="text" id="query" placeholder="Enter medical query" size="50">
+<button onclick="ask()">Search</button>
+
+<div id="result"></div>
+
+<script>
+function ask() {
+    let query = document.getElementById("query").value;
+
+    fetch("/ask", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: "query=" + encodeURIComponent(query)
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            document.getElementById("result").innerHTML = data.error;
+            return;
+        }
+
+        let html = `
+            <h3>Improved Query:</h3>
+            <p>${data.improved_query}</p>
+
+            <h3>Answer:</h3>
+            <p>${data.answer}</p>
+
+            <h3>Retrieved Docs:</h3>
+        `;
+
+        data.docs.forEach(doc => {
+            html += `<p>${doc}</p><hr>`;
+        });
+
+        document.getElementById("result").innerHTML = html;
+    });
+}
+</script>
+
+</body>
+</html>

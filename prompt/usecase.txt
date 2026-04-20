@@ -1,0 +1,54 @@
+Price Increase Analysis / Deep Dive
+Automates analysis of customer–agent transcripts to detect and evaluate price increase discussions, including sentiment, objections, and renewal risk.
+Enables structured insights on customer reactions, discount requests, and churn signals to support pricing and retention decisions.
+
+RISE - Engg approach beacuse acc on steps (intrepret , reason , analysis )
+
+PROMPT : 
+
+role : act as a advance transcript analyst and sentiment analyser
+input : transcript 
+steps :
+     1. understand the transcript deeply to interpret 
+     2. identify the whether price increse in disscussion if yes flag it as 1 else 0 , and also check for numerical regaring the prev price and current price increse if some numercial present then calculate the increse precetage
+     3. based on the entire transcript understand the sentiment and give a score out of 10 (0 is extreme negative , 10 extreme positive)
+     4. analyse is there any renewal risk based on the entire transcript 
+     5. idenntify any discount request from the customer 
+expectation:
+    Return as a table format
+     col 1 - price inc flag
+     col 2 - precent of price inc 
+     col 3 - sentiment score 
+     col 4 - renewal risk flag 0/1
+     target - if the customer is likely to churn or not 
+    
+
+     
+     
+
+
+Customer Mentioned Complaint
+Automates detection and analysis of serious customer complaints (e.g., fraud, mis-selling, unauthorized payments) from conversation transcripts.
+Provides structured summaries of issues and concerns to support compliance monitoring, risk identification, and customer grievance handling.
+
+CARE - Consult oral about environment (det + classi)
+
+
+Agent Renewal Initiation
+Automates analysis of customer–agent transcripts to track renewal conversations, including triggers, agent approach, and customer response.
+Provides structured insights on renewal handling effectiveness to improve retention strategies and agent performance.
+
+BAB + RISE
+
+
+
+
+Churn Analysis
+Automates identification of non-renewal intent from customer conversations, including reasons and contextual details.
+Provides structured insights to distinguish between definite cancellation vs delayed/conditional renewal, enabling better churn analysis and follow-up actions.
+
+Mortgage File Checking Process
+Automates validation of mortgage file documents to detect missing, inconsistent, or non-compliant information.
+Provides structured checks and summaries to support risk assessment, compliance adherence, and faster loan processing decisions.
+
+CARE + REF

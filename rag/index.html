@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical RAG Assistant</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --teal: #1D9E75;
+            --teal-dark: #0F6E56;
+            --teal-deeper: #085041;
+            --teal-light: #E1F5EE;
+            --teal-mid: #9FE1CB;
+            --bg: #f7f9fc;
+            --bg-card: #ffffff;
+            --bg-surface: #f0f4f8;
+            --text-primary: #1a1f2e;
+            --text-secondary: #5a6478;
+            --text-hint: #9aa3b2;
+            --border: rgba(0,0,0,0.08);
+            --border-focus: #1D9E75;
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 24px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Animated background particles ── */
+        .bg-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.06;
+            animation: float linear infinite;
+        }
+        @keyframes float {
+            0%   { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+            5%   { opacity: 0.06; }
+            95%  { opacity: 0.06; }
+            100% { transform: translateY(-10vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* ── Layout ── */
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 2.5rem 1.25rem 4rem;
+            animation: pageIn 0.6s cubic-bezier(.16,1,.3,1) both;
+        }
+        @keyframes pageIn {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 2rem;
+        }
+        .logo-ring {
+            width: 48px; height: 48px;
+            border-radius: 14px;
+            background: var(--teal);
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            animation: logoPop 0.7s cubic-bezier(.34,1.56,.64,1) 0.2s both;
+            position: relative;
+            overflow: hidden;
+        }
+        .logo-ring::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(255,255,255,0.15);
+            transform: translateX(-100%);
+            animation: sheen 3s ease 1.5s infinite;
+        }
+        @keyframes sheen {
+            0%   { transform: translateX(-100%) skewX(-15deg); }
+            30%  { transform: translateX(200%) skewX(-15deg); }
+            100% { transform: translateX(200%) skewX(-15deg); }
+        }
+        @keyframes logoPop {
+            from { opacity: 0; transform: scale(0.5) rotate(-10deg); }
+            to   { opacity: 1; transform: scale(1) rotate(0deg); }
+        }
+        .logo-ring svg { width: 22px; height: 22px; fill: white; }
+
+        .header-text h1 {
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            line-height: 1.2;
+        }
+        .header-text p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .status-dot {
+            display: inline-block;
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--teal);
+            margin-right: 5px;
+            animation: pulse-dot 2s ease infinite;
+        }
+        @keyframes pulse-dot {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        /* ── Search box ── */
+        .search-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            animation: cardIn 0.5s cubic-bezier(.16,1,.3,1) 0.15s both;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .search-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .search-input {
+            flex: 1;
+            height: 46px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-lg);
+            background: var(--bg-surface);
+            font-size: 14px;
+            color: var(--text-primary);
+            padding: 0 16px;
+            outline: none;
+            transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+        }
+        .search-input::placeholder { color: var(--text-hint); }
+        .search-input:focus {
+            border-color: var(--teal);
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(29,158,117,0.1);
+        }
+        .search-btn {
+            height: 46px;
+            padding: 0 22px;
+            border: none;
+            border-radius: var(--radius-lg);
+            background: var(--teal);
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex; align-items: center; gap: 8px;
+            transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+        }
+        .search-btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(255,255,255,0.2);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+        .search-btn:hover { background: var(--teal-dark); }
+        .search-btn:hover::after { transform: scaleX(1); }
+        .search-btn:active { transform: scale(0.97); }
+        .search-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+        .btn-spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.65s linear infinite;
+            display: none;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Chips ── */
+        .chip-wrap {
+            display: flex; gap: 6px; flex-wrap: wrap; margin-top: 0.75rem;
+            animation: cardIn 0.5s cubic-bezier(.16,1,.3,1) 0.25s both;
+        }
+        .chip {
+            font-size: 12px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.18s;
+            user-select: none;
+        }
+        .chip:hover {
+            border-color: var(--teal);
+            color: var(--teal-dark);
+            background: var(--teal-light);
+            transform: translateY(-1px);
+        }
+        .chip:active { transform: scale(0.96); }
+
+        /* ── Skeleton ── */
+        .skel-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+        .skel-line {
+            height: 11px;
+            border-radius: 6px;
+            margin: 9px 0;
+            background: linear-gradient(90deg, var(--bg-surface) 25%, #e8ecf0 50%, var(--bg-surface) 75%);
+            background-size: 600px 100%;
+            animation: shimmer 1.5s ease infinite;
+        }
+        @keyframes shimmer {
+            0%   { background-position: -600px 0; }
+            100% { background-position:  600px 0; }
+        }
+
+        /* ── Result cards ── */
+        .result-section {
+            animation: cardIn 0.45s cubic-bezier(.16,1,.3,1) both;
+        }
+        .result-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.1rem 1.25rem;
+            margin-bottom: 0.75rem;
+            transition: border-color 0.2s;
+        }
+        .result-card:hover { border-color: rgba(29,158,117,0.25); }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-hint);
+            margin-bottom: 8px;
+        }
+        .improved-q {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--teal-dark);
+            line-height: 1.5;
+        }
+        .answer-text {
+            font-size: 14px;
+            line-height: 1.75;
+            color: var(--text-primary);
+        }
+
+        /* confidence bar */
+        .conf-row {
+            display: flex; align-items: center; gap: 10px;
+            margin-top: 12px; padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+        .conf-label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+        .conf-track {
+            flex: 1; height: 5px; border-radius: 3px;
+            background: var(--bg-surface); overflow: hidden;
+        }
+        .conf-fill {
+            height: 100%; border-radius: 3px;
+            width: 0;
+            transition: width 1s cubic-bezier(.16,1,.3,1);
+        }
+        .conf-pct { font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+        /* doc list */
+        .doc-list { display: flex; flex-direction: column; gap: 8px; }
+        .doc-item {
+            display: flex; gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-surface);
+            border: 1px solid transparent;
+            transition: border-color 0.2s, background 0.2s;
+            animation: slideInLeft 0.35s ease both;
+        }
+        .doc-item:hover {
+            background: var(--teal-light);
+            border-color: rgba(29,158,117,0.2);
+        }
+        .doc-item:nth-child(1) { animation-delay: 0.05s; }
+        .doc-item:nth-child(2) { animation-delay: 0.12s; }
+        .doc-item:nth-child(3) { animation-delay: 0.19s; }
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-10px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+        .doc-num {
+            width: 20px; height: 20px; flex-shrink: 0;
+            border-radius: 50%;
+            background: var(--teal);
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            margin-top: 1px;
+        }
+        .doc-text {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.55;
+        }
+        .doc-src {
+            font-size: 11px;
+            color: var(--teal);
+            font-weight: 600;
+            margin-top: 3px;
+        }
+
+        /* ── Empty state ── */
+        .empty {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--text-hint);
+            animation: cardIn 0.4s ease both;
+        }
+        .empty-icon {
+            width: 56px; height: 56px;
+            margin: 0 auto 12px;
+            border-radius: 16px;
+            background: var(--teal-light);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .empty-icon svg { width: 24px; height: 24px; fill: var(--teal); }
+        .empty p { font-size: 14px; }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            bottom: 24px; right: 24px;
+            background: #1a1f2e;
+            color: white;
+            font-size: 13px;
+            padding: 10px 16px;
+            border-radius: var(--radius-md);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            z-index: 100;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        /* ── Footer ── */
+        .footer {
+            text-align: center;
+            margin-top: 2.5rem;
+            font-size: 12px;
+            color: var(--text-hint);
+            animation: cardIn 0.5s ease 0.4s both;
+        }
+        .footer span { color: var(--teal); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="bg-canvas" id="bgCanvas"></div>
+
+<div class="page">
+
+    <div class="header">
+        <div class="logo-ring">
+            <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20A10 10 0 0012 2zm1 14h-2v-4H7v-2h4V6h2v4h4v2h-4v4z"/></svg>
+        </div>
+        <div class="header-text">
+            <h1>Medical RAG Assistant</h1>
+            <p><span class="status-dot"></span>Evidence-based clinical document retrieval</p>
+        </div>
+    </div>
+
+    <div class="search-card">
+        <div class="search-row">
+            <input class="search-input" id="query" placeholder="Enter a medical query…" autocomplete="off" />
+            <button class="search-btn" id="searchBtn" onclick="ask()">
+                <div class="btn-spinner" id="spinner"></div>
+                <svg id="btnIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <span id="btnLabel">Search</span>
+            </button>
+        </div>
+        <div class="chip-wrap">
+            <div class="chip" onclick="fillQ('Hypertension treatment guidelines')">Hypertension</div>
+            <div class="chip" onclick="fillQ('COVID-19 long-term symptoms')">Long COVID</div>
+            <div class="chip" onclick="fillQ('Type 2 diabetes management')">T2 Diabetes</div>
+            <div class="chip" onclick="fillQ('Antibiotic resistance mechanisms')">Antibiotic resistance</div>
+            <div class="chip" onclick="fillQ('Alzheimer disease pathophysiology')">Alzheimer&apos;s</div>
+        </div>
+    </div>
+
+    <div id="result">
+        <div class="empty">
+            <div class="empty-icon">
+                <svg viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" fill="none" stroke="#1D9E75" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <p>Enter a query above to retrieve evidence-based answers</p>
+        </div>
+    </div>
+
+    <div class="footer">Powered by <span>Flask RAG</span> &mdash; Always verify with a licensed clinician</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    /* ── Background particles ── */
+    (function() {
+        const canvas = document.getElementById('bgCanvas');
+        const colors = ['#1D9E75','#0F6E56','#5DCAA5','#9FE1CB'];
+        for (let i = 0; i < 18; i++) {
+            const p = document.createElement('div');
+            const size = 40 + Math.random() * 120;
+            p.className = 'particle';
+            p.style.cssText = `
+                width:${size}px; height:${size}px;
+                left:${Math.random()*100}%;
+                background:${colors[i%colors.length]};
+                animation-duration:${12+Math.random()*20}s;
+                animation-delay:${-Math.random()*22}s;
+            `;
+            canvas.appendChild(p);
+        }
+    })();
+
+    /* ── Helpers ── */
+    function fillQ(q) {
+        document.getElementById('query').value = q;
+        document.getElementById('query').focus();
+    }
+    function showToast(msg, dur = 2500) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), dur);
+    }
+
+    /* ── Skeleton loader ── */
+    function showSkeleton() {
+        document.getElementById('result').innerHTML = `
+            <div class="skel-card">
+                <div class="skel-line" style="width:35%"></div>
+                <div class="skel-line" style="width:62%"></div>
+            </div>
+            <div class="skel-card">
+                <div class="skel-line" style="width:28%"></div>
+                <div class="skel-line" style="width:92%"></div>
+                <div class="skel-line" style="width:78%"></div>
+                <div class="skel-line" style="width:55%"></div>
+            </div>
+            <div class="skel-card">
+                <div class="skel-line" style="width:30%"></div>
+                <div class="skel-line" style="width:85%"></div>
+                <div class="skel-line" style="width:70%"></div>
+                <div class="skel-line" style="width:80%"></div>
+            </div>`;
+    }
+
+    /* ── Render results ── */
+    function renderResults(data) {
+        const confColor = data.confidence > 80 ? '#1D9E75'
+                        : data.confidence > 60 ? '#BA7517' : '#E24B4A';
+
+        let docsHtml = (data.docs || []).map((doc, i) => `
+            <div class="doc-item">
+                <div class="doc-num">${i+1}</div>
+                <div>
+                    <div class="doc-text">${doc}</div>
+                </div>
+            </div>`).join('');
+
+        document.getElementById('result').innerHTML = `
+            <div class="result-section">
+                <div class="result-card" style="animation-delay:0s">
+                    <div class="section-label">Improved query</div>
+                    <div class="improved-q">${data.improved_query}</div>
+                </div>
+                <div class="result-card" style="animation-delay:0.07s">
+                    <div class="section-label">Answer</div>
+                    <div class="answer-text">${data.answer}</div>
+                    <div class="conf-row">
+                        <span class="conf-label">Confidence</span>
+                        <div class="conf-track">
+                            <div class="conf-fill" id="confFill" style="background:${confColor}"></div>
+                        </div>
+                        <span class="conf-pct" style="color:${confColor}" id="confPct">0%</span>
+                    </div>
+                </div>
+                <div class="result-card" style="animation-delay:0.14s">
+                    <div class="section-label">Retrieved documents (${(data.docs||[]).length})</div>
+                    <div class="doc-list">${docsHtml}</div>
+                </div>
+            </div>`;
+
+        const pct = data.confidence || 75;
+        requestAnimationFrame(() => {
+            setTimeout(() => {
+                const fill = document.getElementById('confFill');
+                const pctEl = document.getElementById('confPct');
+                if (fill) fill.style.width = pct + '%';
+                if (pctEl) {
+                    let cur = 0;
+                    const step = () => {
+                        cur = Math.min(cur + 2, pct);
+                        pctEl.textContent = cur + '%';
+                        if (cur < pct) requestAnimationFrame(step);
+                    };
+                    requestAnimationFrame(step);
+                }
+            }, 80);
+        });
+    }
+
+    /* ── Main fetch ── */
+    function ask() {
+        const query = document.getElementById('query').value.trim();
+        if (!query) { showToast('Please enter a query first'); return; }
+
+        const btn = document.getElementById('searchBtn');
+        const spinner = document.getElementById('spinner');
+        const btnLabel = document.getElementById('btnLabel');
+        const btnIcon = document.getElementById('btnIcon');
+
+        btn.disabled = true;
+        spinner.style.display = 'block';
+        btnIcon.style.display = 'none';
+        btnLabel.textContent = 'Searching…';
+        showSkeleton();
+
+        fetch('/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'query=' + encodeURIComponent(query)
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            spinner.style.display = 'none';
+            btnIcon.style.display = 'block';
+            btnLabel.textContent = 'Search';
+
+            if (data.error) {
+                document.getElementById('result').innerHTML = `
+                    <div class="result-card" style="border-color:#fca5a5">
+                        <div class="section-label" style="color:#A32D2D">Error</div>
+                        <div class="answer-text" style="color:#A32D2D">${data.error}</div>
+                    </div>`;
+                return;
+            }
+            renderResults(data);
+        })
+        .catch(err => {
+            btn.disabled = false;
+            spinner.style.display = 'none';
+            btnIcon.style.display = 'block';
+            btnLabel.textContent = 'Search';
+            showToast('Network error — check your connection');
+            document.getElementById('result').innerHTML = `
+                <div class="result-card" style="border-color:#fca5a5">
+                    <div class="section-label" style="color:#A32D2D">Connection failed</div>
+                    <div class="answer-text">${err.message}</div>
+                </div>`;
+        });
+    }
+
+    document.getElementById('query').addEventListener('keydown', e => {
+        if (e.key === 'Enter') ask();
+    });
+</script>
+</body>
+</html>
