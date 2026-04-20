@@ -4,35 +4,49 @@ import matplotlib.pyplot as plt
 
 
 @tool
-def plot_stock_price(symbol: str , period_months:int):
+def plot_stock_price(symbol: str, period_months: int = 1):
     """
-    Plot line chart of stock price (Date vs Close price)
+    Plot stock price chart using yfinance
     """
 
     ticker = yf.Ticker(symbol)
 
-    # Get historical data (last 1 month)
+    # ✅ FIX: convert int → yfinance string format
+    period_map = {
+        1: "1mo",
+        3: "3mo",
+        6: "6mo",
+        12: "1y"
+    }
+
+    period = period_map.get(period_months, "1mo")
+
     data = ticker.history(period=period)
 
-    # Extract Date and Close
+    if data.empty:
+        return f"No data found for {symbol}"
+
     dates = data.index
     close_prices = data["Close"]
 
-    # Plot
     plt.figure()
     plt.plot(dates, close_prices)
 
     plt.xlabel("Date")
     plt.ylabel("Close Price")
-    plt.title(f"{symbol} Stock Price (1 Month)")
+    plt.title(f"{symbol} Stock Price ({period})")
 
     plt.xticks(rotation=45)
     plt.tight_layout()
 
-    plt.show()
-    plt.savefig(f"{symbol}_chart.png")
-    
-    
-    return f"Chart generated for {symbol} and saved at '{symbol}_chart.png'"
+    file_path = f"{symbol}_chart.png"
 
+    # ⚠️ IMPORTANT: save BEFORE show
+    plt.savefig(file_path)
+    plt.close()
 
+    return {
+        "type": "chart",
+        "file": file_path,
+        "message": f"Chart generated for {symbol}"
+    }
